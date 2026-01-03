@@ -335,6 +335,7 @@ function downloadBMP(filename) {
     const buffer = new ArrayBuffer(fileSize);
     const view = new DataView(buffer);
 
+    view.setUint16(0, 0x4D42, true);
     view.setUint32(2, fileSize, true);                  // File size
     view.setUint16(6, 0, true);                         // Reserved
     view.setUint16(8, 0, true);                         // Reserved
