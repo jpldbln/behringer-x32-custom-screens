@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Behringer X32 Custom Boot/Lockscreens</title>
+    <style>
+        :root {
+            --bg: #121212;
+            --card: #1e1e1e;
+            --text: #e0e0e0;
+            --accent: #bb86fc;
+            --accent-hover: #9965f4;
+            --success: #03dac6;
+            --border: #333;
+        }
+
+        body { 
+            font-family: 'Inter', -apple-system, sans-serif; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            padding: 40px 20px; 
+            background: var(--bg); 
+            color: var(--text);
+            margin: 0;
+        }
+
+        .container {
+            background: var(--card);
+            padding: 2rem;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            width: 100%;
+            max-width: 500px;
+            text-align: center;
+            border: 1px solid var(--border);
+        }
+
+        h2 { margin-bottom: 1.5rem; font-weight: 300; letter-spacing: 1px; color: var(--accent); }
+
+        .upload-area {
+            border: 2px dashed var(--border);
+            padding: 2rem;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            transition: border-color 0.3s;
+            cursor: pointer;
+        }
+
+        .upload-area:hover { border-color: var(--accent); }
+
+        input[type="file"] { display: none; }
+        
+        .custom-file-upload {
+            display: inline-block;
+            padding: 10px 20px;
+            background: var(--accent);
+            color: #000;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-bottom: 10px;
+        }
+
+        .actions {
+            display: grid;
+            gap: 10px;
+            margin-top: 20px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+
+        .actions.visible { opacity: 1; pointer-events: auto; }
+
+        .btn { 
+            cursor: pointer; 
+            background: transparent; 
+            color: var(--text); 
+            border: 1px solid var(--accent); 
+            padding: 12px 20px; 
+            border-radius: 8px; 
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .btn:hover { background: var(--accent); color: #000; }
+        .btn-success { border-color: var(--success); color: var(--success); }
+        .btn-success:hover { background: var(--success); color: #000; }
+
+        .preview-container {
+            margin-top: 30px;
+            display: none;
+        }
+      
+      #how-to-use {
+        font-size: 14px;
+        color: #888;
+      }
+
+        canvas { 
+            image-rendering: pixelated; 
+            border: 2px solid var(--border); 
+            max-width: 100%; 
+            height: auto; 
+            border-radius: 4px;
+        }
+
+        .status { font-size: 12px; color: #888; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h2>Behringer X32 Custom Boot/Lockscreens</h2>
+
+        <div class="upload-area" onclick="document.getElementById('upload').click()">
+            <label class="custom-file-upload">Choose Image</label>
+            <input type="file" id="upload" accept="image/png, image/jpeg">
+            <div class="status" id="status-text">
+              Supports PNG or JPG.<br>
+              For optimal results, use 798x399px resolution.<br>
+              Drag & drop or click to upload. All files are processed locally.
+            </div>
+        </div>
+
+        <div class="actions" id="actions">
+            <button class="btn" onclick="downloadBMP('CustomLock.bmp')">Download Lock Screen</button>
+            <button class="btn btn-success" onclick="downloadBMP('CustomBoot.bmp')">Download Boot Screen</button>
+          <p id="how-to-use"> Place these files in the root of an USB-Stick. As long as the USB-Stick is plugged in, your custom Boot/Lockscreen will show.</p>
+        </div>
+
+        <div class="preview-container" id="preview-container">
+            <div style="font-size: 12px; margin-bottom: 10px; color: #888;">Preview</div>
+            <canvas id="canvas"></canvas>
+        </div>
+    </div>
+
+    <script>
+        const upload = document.getElementById('upload');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const actions = document.getElementById('actions');
+        const previewContainer = document.getElementById('preview-container');
+        const statusText = document.getElementById('status-text');
+
+        const palette = [
+          [0, 51, 62],
+          [254, 190, 200],
+          [61, 248, 153],
+          [88, 76, 48],
+          [191, 152, 254],
+          [163, 248, 252],
+          [161, 252, 37],
+          [28, 126, 0],
+          [220, 84, 252],
+          [248, 97, 51],
+          [46, 247, 71],
+          [251, 167, 22],
+          [252, 150, 247],
+          [100, 100, 100],
+          [254, 205, 185],
+          [204, 151, 28],
+          [0, 141, 211],
+          [168, 152, 0],
+          [211, 15, 252],
+          [45, 1, 156],
+          [255, 186, 223],
+          [20, 0, 26],
+          [209, 12, 2],
+          [254, 238, 154],
+          [255, 184, 24],
+          [43, 246, 238],
+          [246, 32, 225],
+          [4, 56, 10],
+          [88, 88, 88],
+          [111, 243, 24],
+          [117, 34, 0],
+          [117, 100, 0],
+          [255, 0, 252],
+          [96, 183, 0],
+          [240, 240, 240],
+          [53, 1, 53],
+          [100, 179, 255],
+          [255, 189, 96],
+          [159, 0, 140],
+          [188, 66, 255],
+          [0, 0, 0],
+          [72, 72, 72],
+          [124, 124, 124],
+          [169, 15, 20],
+          [149, 0, 186],
+          [202, 0, 94],
+          [90, 0, 97],
+          [88, 14, 239],
+          [255, 154, 154],
+          [158, 254, 195],
+          [31, 5, 4],
+          [0, 108, 54],
+          [108, 94, 60],
+          [252, 35, 109],
+          [244, 254, 134],
+          [165, 0, 112],
+          [0, 96, 217],
+          [1, 15, 67],
+          [229, 254, 98],
+          [244, 221, 30],
+          [245, 254, 249],
+          [2, 17, 28],
+          [31, 23, 0],
+          [141, 109, 36],
+          [0, 92, 174],
+          [255, 142, 210],
+          [248, 188, 30],
+          [52, 52, 52],
+          [104, 104, 104],
+          [223, 254, 157],
+          [76, 74, 68],
+          [251, 214, 247],
+          [252, 91, 183],
+          [132, 214, 0],
+          [193, 95, 0],
+          [75, 63, 0],
+          [69, 131, 255],
+          [187, 210, 0],
+          [1, 80, 80],
+          [200, 0, 31],
+          [120, 120, 120],
+          [51, 252, 27],
+          [167, 254, 147],
+          [47, 37, 0],
+          [159, 255, 169],
+          [255, 105, 129],
+          [70, 249, 130],
+          [77, 77, 0],
+          [21, 81, 2],
+          [183, 45, 0],
+          [74, 0, 141],
+          [255, 255, 255],
+          [25, 49, 76],
+          [0, 252, 252],
+          [67, 249, 105],
+          [255, 111, 0],
+          [163, 254, 121],
+          [119, 225, 254],
+          [253, 243, 181],
+          [0, 52, 178],
+          [225, 254, 209],
+          [203, 241, 254],
+          [92, 0, 215],
+          [5, 172, 225],
+          [255, 109, 155],
+          [223, 164, 32],
+          [63, 56, 40],
+          [74, 144, 224],
+          [242, 176, 28],
+          [7, 73, 4],
+          [47, 102, 116],
+          [186, 254, 230],
+          [249, 26, 198],
+          [228, 174, 254],
+          [255, 158, 181],
+          [96, 107, 0],
+          [57, 1, 39],
+          [151, 178, 0],
+          [227, 236, 254],
+          [41, 2, 68],
+          [145, 206, 251],
+          [197, 254, 203],
+          [0, 164, 171],
+          [99, 88, 60],
+          [136, 0, 206],
+          [50, 52, 48],
+          [0, 38, 74],
+          [143, 254, 222],
+          [250, 248, 211],
+          [251, 37, 132],
+          [4, 37, 236],
+          [24, 192, 1],
+          [169, 254, 93],
+          [252, 128, 0],
+          [115, 250, 247],
+          [26, 5, 187],
+          [0, 41, 118],
+          [92, 92, 92],
+          [238, 29, 246],
+          [156, 156, 156],
+          [160, 70, 0],
+          [251, 189, 247],
+          [0, 111, 152],
+          [0, 177, 33],
+          [141, 0, 60],
+          [172, 104, 255],
+          [245, 254, 232],
+          [91, 83, 64],
+          [0, 40, 0],
+          [87, 6, 5],
+          [21, 4, 88],
+          [97, 79, 36],
+          [252, 0, 0],
+          [77, 0, 0],
+          [14, 223, 0],
+          [0, 78, 121],
+          [245, 93, 6],
+          [0, 96, 102],
+          [0, 47, 207],
+          [39, 153, 249],
+          [128, 209, 192],
+          [51, 13, 248],
+          [122, 81, 255],
+          [117, 146, 0],
+          [132, 0, 151],
+          [241, 133, 13],
+          [203, 195, 254],
+          [255, 221, 223],
+          [255, 145, 75],
+          [200, 195, 180],
+          [13, 2, 45],
+          [154, 132, 255],
+          [0, 0, 76],
+          [248, 26, 163],
+          [84, 79, 64],
+          [3, 114, 24],
+          [217, 254, 235],
+          [249, 91, 215],
+          [254, 179, 137],
+          [180, 0, 180],
+          [208, 160, 108],
+          [53, 92, 252],
+          [255, 147, 120],
+          [189, 251, 39],
+          [148, 163, 255],
+          [222, 251, 40],
+          [254, 246, 245],
+          [14, 28, 0],
+          [0, 0, 252],
+          [43, 179, 64],
+          [200, 0, 62],
+          [32, 32, 32],
+          [252, 34, 82],
+          [65, 29, 0],
+          [66, 65, 255],
+          [139, 0, 29],
+          [0, 252, 0],
+          [8, 13, 124],
+          [74, 0, 26],
+          [0, 55, 35],
+          [149, 32, 253],
+          [76, 76, 76],
+          [166, 129, 44],
+          [122, 254, 86],
+          [57, 70, 0],
+          [98, 56, 0],
+          [2, 23, 12],
+          [40, 40, 40],
+          [67, 63, 52],
+          [254, 233, 112],
+          [114, 113, 253],
+          [0, 169, 138],
+          [132, 120, 92],
+          [177, 204, 255],
+          [218, 254, 181],
+          [186, 128, 0],
+          [240, 229, 164],
+          [252, 152, 48],
+          [248, 35, 8],
+          [68, 112, 0],
+          [245, 99, 245],
+          [0, 108, 82],
+          [97, 43, 0],
+          [247, 249, 45],
+          [64, 46, 4],
+          [24, 25, 24],
+          [31, 41, 0],
+          [70, 249, 181],
+          [168, 177, 80],
+          [6, 4, 2],
+          [46, 3, 8],
+          [254, 205, 153],
+          [224, 133, 255],
+          [76, 0, 76],
+          [252, 38, 47],
+          [252, 252, 0],
+          [136, 88, 0],
+          [0, 170, 75],
+          [214, 254, 126],
+          [53, 247, 208],
+          [102, 0, 75],
+          [255, 99, 98],
+          [116, 103, 72],
+          [81, 77, 68],
+          [66, 207, 254],
+          [0, 167, 109],
+          [42, 232, 250],
+          [242, 227, 253],
+          [76, 0, 115],
+          [147, 12, 5],
+          [50, 153, 0],
+          [22, 215, 4],
+      ];  
+
+
+        while (palette.length < 256) {
+            palette.push([0, 0, 0]);
+        }
+
+        let paletteIndices = null;
+
+        function getNearestColor(r, g, b) {
+            let minDistance = Infinity;
+            let closestColor = palette[0];
+            let closestIndex = 0;
+            for (let i = 0; i < palette.length; i++) {
+                const color = palette[i];
+                const distance = Math.sqrt(
+                    Math.pow(r - color[0], 2) +
+                    Math.pow(g - color[1], 2) +
+                    Math.pow(b - color[2], 2)
+                );
+                if (distance < minDistance) {
+                    minDistance = distance;
+                    closestColor = color;
+                    closestIndex = i;
+                }
+            }
+            return { color: closestColor, index: closestIndex };
+        }
+
+        function processFile(file) {
+            if (!file) return;
+            
+            if (!file.type.match('image/(png|jpeg)')) {
+                alert('Please upload a PNG or JPEG image');
+                return;
+            }
+
+            statusText.innerText = "Processing " + file.name + "...";
+            
+            const img = new Image();
+            const reader = new FileReader();
+
+            reader.onload = (event) => {
+                img.onload = () => {
+                    canvas.width = 798;
+                    canvas.height = 399;
+                    ctx.drawImage(img, 0, 0, 798, 399);
+
+                    const imageData = ctx.getImageData(0, 0, 798, 399);
+                    const data = imageData.data;
+                    
+                    paletteIndices = new Uint8Array(798 * 399);
+
+                    for (let i = 0; i < data.length; i += 4) {
+                        const result = getNearestColor(data[i], data[i+1], data[i+2]);
+                        data[i] = result.color[0];
+                        data[i + 1] = result.color[1];
+                        data[i + 2] = result.color[2];
+                        
+                        paletteIndices[i / 4] = result.index;
+                    }
+
+                    ctx.putImageData(imageData, 0, 0);
+                    
+                    actions.classList.add('visible');
+                    previewContainer.style.display = 'block';
+                    statusText.innerText = "Conversion Complete";
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        upload.addEventListener('change', (e) => {
+            processFile(e.target.files[0]);
+        });
+
+        const uploadArea = document.querySelector('.upload-area');
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            uploadArea.style.borderColor = 'var(--accent)';
+            uploadArea.style.backgroundColor = 'rgba(187, 134, 252, 0.1)';
+        });
+
+        uploadArea.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            uploadArea.style.borderColor = 'var(--border)';
+            uploadArea.style.backgroundColor = 'transparent';
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            uploadArea.style.borderColor = 'var(--border)';
+            uploadArea.style.backgroundColor = 'transparent';
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                processFile(files[0]);
+            }
+        });
+
+function downloadBMP(filename) {
+    if (!paletteIndices) {
+        alert("Please upload and process an image first!");
+        return;
+    }
+
+    const targetW = 798;
+    const targetH = 399;
+
+    const bytesPerRow = targetW;
+    const paddingPerRow = (4 - (bytesPerRow % 4)) % 4;
+    const rowSizeWithPadding = bytesPerRow + paddingPerRow;
+    
+    const colorTableSize = 256 * 4;
+    const pixelDataSize = rowSizeWithPadding * targetH;
+    const fileSize = 54 + colorTableSize + pixelDataSize;
+
+    const buffer = new ArrayBuffer(fileSize);
+    const view = new DataView(buffer);
+
+    view.setUint16(0, 0x4D42, true);                    // "BM"
+    view.setUint32(2, fileSize, true);                  // File size
+    view.setUint16(6, 0, true);                         // Reserved
+    view.setUint16(8, 0, true);                         // Reserved
+    view.setUint32(10, 54 + colorTableSize, true);     // Pixel data offset
+
+    view.setUint32(14, 40, true);                       // DIB header size
+    view.setInt32(18, targetW, true);                   // Width
+    view.setInt32(22, targetH, true);                   // Height (positive = bottom-up)
+    view.setUint16(26, 1, true);                        // Planes
+    view.setUint16(28, 8, true);                        // Bits per pixel
+    view.setUint32(30, 0, true);                        // Compression (0 = none)
+    view.setUint32(34, pixelDataSize, true);            // Image size
+    view.setInt32(38, 2835, true);                      // X pixels per meter
+    view.setInt32(42, 2835, true);                      // Y pixels per meter
+    view.setUint32(46, 256, true);                      // Colors used
+    view.setUint32(50, 0, true);                        // Important colors (0 = all)
+
+    let offset = 54;
+    for (let i = 0; i < 256; i++) {
+        view.setUint8(offset++, palette[i][2]);     // Blue
+        view.setUint8(offset++, palette[i][1]);     // Green
+        view.setUint8(offset++, palette[i][0]);     // Red
+        view.setUint8(offset++, 0);                 // Reserved
+    }
+
+    const pixelDataStart = 54 + colorTableSize;
+    
+    for (let y = targetH - 1; y >= 0; y--) {
+        const rowOffset = pixelDataStart + ((targetH - 1 - y) * rowSizeWithPadding);
+        
+        for (let x = 0; x < targetW; x++) {
+            const pixelIdx = y * targetW + x;
+            const colorIndex = paletteIndices[pixelIdx];
+            view.setUint8(rowOffset + x, colorIndex);
+        }
+    }
+
+
+    const blob = new Blob([buffer], { type: "image/bmp" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = filename;
+    link.href = url;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 100);
+}
+    </script>
+</body>
+</html>
